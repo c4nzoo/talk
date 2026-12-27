@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zeig &amp; Sag">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Zeig &amp; Sag</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --line:#334155; --text:#f8fafc; --muted:#94a3b8;
+    --accent:#f59e0b; --danger:#dc2626; --ok:#16a34a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  body{-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+  button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+  .hidden{display:none!important}
+
+  /* Kopfzeile */
+  #top{display:flex;align-items:center;justify-content:space-between;
+    padding:calc(8px + env(safe-area-inset-top)) 16px 8px}
+  .brand{font-weight:800;font-size:18px;color:var(--muted);letter-spacing:.3px}
+  #gear{position:relative;width:46px;height:46px;border-radius:50%;border:none;
+    background:var(--panel);font-size:22px;opacity:.55}
+  #gear.holding{opacity:1;animation:hold 1.5s linear forwards}
+  @keyframes hold{from{background:var(--panel)}to{background:var(--accent)}}
+
+  /* Karten */
+  .board{--cols:3;display:grid;grid-template-columns:repeat(var(--cols),1fr);
+    gap:14px;padding:6px 14px calc(20px + env(safe-area-inset-bottom))}
+  .card{border:none;border-radius:24px;padding:10px;color:#fff;aspect-ratio:1/1.12;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    box-shadow:0 6px 0 rgba(0,0,0,.25);transition:transform .08s}
+  .card:active{transform:scale(.96)}
+  .card.pop{animation:pop .45s ease}
+  @keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.07);box-shadow:0 0 0 6px #fff}100%{transform:scale(1)}}
+  .pic{flex:1;width:100%;min-height:0;display:flex;align-items:center;justify-content:center}
+  .pic img{width:100%;height:100%;object-fit:cover;border-radius:16px;background:#fff;pointer-events:none}
+  .emoji{font-size:min(calc(26vw / var(--cols)),130px);line-height:1}
+  .label{margin-top:8px;font-weight:800;text-align:center;line-height:1.1;
+    font-size:min(calc(6vw / var(--cols) + 11px),36px);text-shadow:0 1px 2px rgba(0,0,0,.35);
+    overflow-wrap:anywhere}
+  .empty{grid-column:1/-1;text-align:center;color:var(--muted);font-size:20px;padding:40px 10px}
+
+  /* Großanzeige */
+  .big{position:fixed;inset:0;background:rgba(2,6,23,.85);display:flex;align-items:center;
+    justify-content:center;z-index:20;padding:20px}
+  .bigcard{width:min(86vmin,560px);aspect-ratio:1/1.12;border-radius:32px;padding:18px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;
+    animation:zoom .25s ease}
+  @keyframes zoom{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+  .bigcard .pic img{border-radius:22px}
+  .bigcard .emoji{font-size:min(45vmin,280px)}
+  .bigcard .label{font-size:min(9vmin,60px)}
+
+  /* Bearbeiten */
+  .edit{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:10;
+    padding:calc(12px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));
+    -webkit-user-select:auto;user-select:auto}
+  .ehead{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .ehead h1{margin:0;font-size:26px}
+  h2{font-size:18px;color:var(--muted);margin:28px 0 10px}
+  .btn{border:1px solid var(--line);background:var(--panel);border-radius:14px;
+    padding:12px 16px;font-size:16px;font-weight:600;min-height:48px}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#111}
+  .btn.danger{background:transparent;border-color:var(--danger);color:#fca5a5;width:100%;margin-top:18px}
+  .btn.rec{background:var(--danger);border-color:var(--danger);color:#fff}
+  .big-add{width:100%;font-size:20px;padding:18px;background:var(--ok);border-color:var(--ok);color:#fff}
+  .list{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+  .item{display:flex;align-items:center;gap:12px;background:var(--panel);border-radius:16px;padding:8px}
+  .thumb{width:58px;height:58px;border-radius:12px;flex:none;display:flex;align-items:center;
+    justify-content:center;overflow:hidden;font-size:32px}
+  .thumb img{width:100%;height:100%;object-fit:cover}
+  .item .name{flex:1;font-weight:700;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item .mic{font-size:14px;color:var(--muted);font-weight:500}
+  .ibtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#0b1222;font-size:18px;flex:none}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    background:var(--panel);border-radius:16px;padding:12px 14px;margin-bottom:10px;font-size:16px}
+  .row input[type=checkbox]{width:28px;height:28px;accent-color:var(--accent)}
+  .seg{display:flex;gap:6px}
+  .seg button{border:1px solid var(--line);background:#0b1222;border-radius:10px;padding:9px 12px;font-weight:600}
+  .seg button.on{background:var(--accent);color:#111;border-color:var(--accent)}
+  .btns{display:flex;gap:8px}
+  .btns.wrap{flex-wrap:wrap}
+  .btns.end{justify-content:flex-end;margin-top:18px}
+  .note{color:var(--muted);font-size:14px;text-align:center;margin-top:16px}
+
+  /* Karten-Editor */
+  .modal{position:fixed;inset:0;background:rgba(2,6,23,.8);z-index:30;display:flex;
+    align-items:flex-end;justify-content:center}
+  .sheet{background:var(--bg);width:100%;max-width:620px;max-height:100%;overflow:auto;
+    border-radius:24px 24px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom));
+    border:1px solid var(--line);-webkit-user-select:auto;user-select:auto}
+  .sheet h2{margin:0 0 12px;color:var(--text);font-size:22px}
+  .preview{width:160px;margin:0 auto 14px;aspect-ratio:1/1.12;border-radius:22px;padding:10px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff}
+  .preview .emoji{font-size:80px}
+  .preview .label{font-size:20px}
+  .field{display:block;margin-top:16px;font-weight:600;color:var(--muted)}
+  .field input[type=text]{display:block;width:100%;margin-top:6px;font-size:20px;padding:12px 14px;
+    border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
+  .swatches{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+  .sw{width:44px;height:44px;border-radius:50%;border:3px solid transparent}
+  .sw.on{border-color:#fff}
+  .hint{margin:8px 0 0;font-weight:500;font-size:15px;color:var(--muted)}
+
+  .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    background:#f8fafc;color:#0f172a;padding:12px 18px;border-radius:14px;font-weight:600;
+    opacity:0;pointer-events:none;transition:opacity .25s;z-index:50;max-width:90vw;text-align:center}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<header id="top">
+  <div class="brand">Zeig &amp; Sag</div>
+  <button id="gear" aria-label="Bearbeiten – gedrückt halten">⚙️</button>
+</header>
+
+<main id="board" class="board"></main>
+
+<div id="big" class="big hidden"><div class="bigcard" id="bigcard"></div></div>
+
+<section id="edit" class="edit hidden">
+  <div class="ehead">
+    <h1>Bearbeiten</h1>
+    <button id="done" class="btn primary">Fertig</button>
+  </div>
+  <button id="add" class="btn big-add">+ Neue Karte</button>
+  <ul id="list" class="list"></ul>
+
+  <h2>Einstellungen</h2>
+  <div class="row">
+    <span>Kartengröße</span>
+    <div class="seg" id="sizeSeg">
+      <button data-c="2">Groß</button><button data-c="3">Mittel</button><button data-c="4">Klein</button>
+    </div>
+  </div>
+  <label class="row"><span>Karte nach dem Tippen groß zeigen</span><input type="checkbox" id="bigToggle"></label>
+  <div class="row">
+    <span>Sicherung</span>
+    <div class="btns"><button id="exp" class="btn">Speichern</button><button id="imp" class="btn">Laden</button></div>
+  </div>
+  <input type="file" id="impFile" accept="application/json,.json" hidden>
+  <button id="reset" class="btn danger">Alle Karten löschen</button>
+  <p class="note">Alles bleibt nur auf diesem Gerät. Nichts wird ins Internet geschickt.</p>
+</section>
+
+<div id="editor" class="modal hidden">
+  <div class="sheet">
+    <h2 id="edTitle">Neue Karte</h2>
+    <div class="preview" id="edPrev"></div>
+
+    <div class="btns wrap">
+      <button class="btn" id="camBtn">📷 Foto machen</button>
+      <button class="btn" id="picBtn">🖼️ Bild wählen</button>
+      <button class="btn" id="noPic">Bild entfernen</button>
+    </div>
+    <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+    <input type="file" id="picIn" accept="image/*" hidden>
+
+    <label class="field">Was soll gesagt werden?
+      <input id="edLabel" type="text" maxlength="40" placeholder="z. B. Ich habe Durst" autocomplete="off">
+    </label>
+    <label class="field">Symbol, wenn kein Bild da ist
+      <input id="edEmoji" type="text" maxlength="8" placeholder="z. B. 🥤" autocomplete="off">
+    </label>
+    <div class="field">Farbe<div id="swatches" class="swatches"></div></div>
+
+    <div class="field">Stimme
+      <div class="btns wrap" style="margin-top:8px">
+        <button class="btn" id="recBtn">🎙️ Aufnehmen</button>
+        <button class="btn" id="playBtn">▶️ Anhören</button>
+        <button class="btn" id="delRec">Aufnahme löschen</button>
+      </div>
+      <p class="hint" id="recInfo"></p>
+    </div>
+
+    <div class="btns end">
+      <button class="btn" id="cancel">Abbrechen</button>
+      <button class="btn primary" id="save">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(s){ return document.querySelector(s); };
+
+  var COLORS = ["#16a34a","#dc2626","#2563eb","#d97706","#7c3aed","#db2777",
+                "#0d9488","#475569","#0891b2","#65a30d","#ea580c","#1e293b"];
+  var SEED = [
+    ["Ja","✅","#16a34a"],["Nein","❌","#dc2626"],["Trinken","🥤","#2563eb"],
+    ["Essen","🍽️","#d97706"],["Toilette","🚽","#7c3aed"],["Hilfe","🙋","#db2777"],
+    ["Pause","⏸️","#0d9488"],["Mehr","➕","#475569"]
+  ];
+
+  var db = null, cards = [], urls = [], currentAudio = null, bigTimer = null;
+  var settings = loadSettings();
+
+  /* ---------- Einstellungen ---------- */
+  function loadSettings(){
+    var d = {cols:3, big:true};
+    try{ var s = JSON.parse(localStorage.getItem("zus-settings") || "{}"); for(var k in s) d[k]=s[k]; }catch(e){}
+    return d;
+  }
+  function saveSettings(){ try{ localStorage.setItem("zus-settings", JSON.stringify(settings)); }catch(e){} }
+
+  /* ---------- Speicher (IndexedDB) ---------- */
+  function openDB(){
+    return new Promise(function(res, rej){
+      var r = indexedDB.open("zeigundsag", 1);
+      r.onupgradeneeded = function(){
+        r.result.createObjectStore("cards", {keyPath:"id"});
+        r.result.createObjectStore("meta");
+      };
+      r.onsuccess = function(){ res(r.result); };
+      r.onerror = function(){ rej(r.error); };
+    });
+  }
+  function tx(store, mode, fn){
+    return new Promise(function(res, rej){
+      var t = db.transaction(store, mode), out;
+      var req = fn(t.objectStore(store));
+      if(req) req.onsuccess = function(){ out = req.result; };
+      t.oncomplete = function(){ res(out); };
+      t.onerror = t.onabort = function(){ rej(t.error); };
+    });
+  }
+  function dbAll(){ return tx("cards","readonly",function(s){ return s.getAll(); }); }
+  function dbPut(c){ return db ? tx("cards","readwrite",function(s){ return s.put(c); }) : Promise.resolve(); }
+  function dbDel(id){ return db ? tx("cards","readwrite",function(s){ return s.delete(id); }) : Promise.resolve(); }
+  function dbClear(){ return db ? tx("cards","readwrite",function(s){ return s.clear(); }) : Promise.resolve(); }
+  function metaGet(k){ return tx("meta","readonly",function(s){ return s.get(k); }); }
+  function metaSet(k,v){ return tx("meta","readwrite",function(s){ return s.put(v,k); }); }
+
+  function save(c){ return dbPut(c).catch(function(){ toast("Speichern hat nicht geklappt"); }); }
+
+  /* ---------- Hilfen ---------- */
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+  function url(blob){ var u = URL.createObjectURL(blob); urls.push(u); return u; }
+  function revokeAll(){ urls.forEach(function(u){ URL.revokeObjectURL(u); }); urls = []; }
+  function seedCards(){
+    return SEED.map(function(s,i){ return {id:uid(), label:s[0], emoji:s[1], color:s[2], image:null, audio:null, order:i}; });
+  }
+  var toastTimer;
+  function toast(msg){
+    var t = $("#toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+  }
+  function visual(c){
+    var box = document.createElement("div"); box.className = "pic";
+    if(c.image){
+      var img = document.createElement("img"); img.src = url(c.image); img.alt = ""; box.appendChild(img);
+    } else {
+      var e = document.createElement("span"); e.className = "emoji"; e.textContent = c.emoji || "💬"; box.appendChild(e);
+    }
+    return box;
+  }
+  function labelEl(text){
+    var l = document.createElement("span"); l.className = "label"; l.textContent = text; return l;
+  }
+
+  /* ---------- Sprechen ---------- */
+  function stopSound(){
+    if(currentAudio){ try{ currentAudio.pause(); }catch(e){} currentAudio = null; }
+    if("speechSynthesis" in window){ try{ speechSynthesis.cancel(); }catch(e){} }
+  }
+  function tts(text){
+    if(!("speechSynthesis" in window) || !text) return;
+    try{
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "de-DE"; u.rate = 0.9;
+      var v = speechSynthesis.getVoices().filter(function(v){ return v.lang && v.lang.toLowerCase().indexOf("de") === 0; })[0];
+      if(v) u.voice = v;
+      speechSynthesis.speak(u);
+    }catch(e){}
+  }
+  function playCard(c){
+    stopSound();
+    if(c.audio){
+      currentAudio = new Audio(url(c.audio));
+      currentAudio.play().catch(function(){ tts(c.label); });
+    } else {
+      tts(c.label);
+    }
+  }
+  function say(c, el){
+    try{ if(navigator.vibrate) navigator.vibrate(25); }catch(e){}
+    if(el){ el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+    playCard(c);
+    if(settings.big) showBig(c);
+  }
+  function showBig(c){
+    var b = $("#bigcard"); b.innerHTML = ""; b.style.background = c.color;
+    b.appendChild(visual(c)); b.appendChild(labelEl(c.label));
+    $("#big").classList.remove("hidden");
+    clearTimeout(bigTimer); bigTimer = setTimeout(hideBig, 3500);
+  }
+  function hideBig(){ $("#big").classList.add("hidden"); clearTimeout(bigTimer); }
+  $("#big").addEventListener("click", hideBig);
+
+  /* ---------- Hauptansicht ---------- */
+  function renderBoard(){
+    revokeAll();
+    var g = $("#board"); g.innerHTML = ""; g.style.setProperty("--cols", settings.cols);
+    if(!cards.length){
+      g.innerHTML = '<p class="empty">Noch keine Karten.<br>Halte ⚙️ oben rechts gedrückt, um Karten anzulegen.</p>';
+      return;
+    }
+    cards.forEach(function(c){
+      var b = document.createElement("button");
+      b.className = "card"; b.style.background = c.color; b.setAttribute("aria-label", c.label);
+      b.appendChild(visual(c)); b.appendChild(labelEl(c.label));
+      b.addEventListener("click", function(){ say(c, b); });
+      g.appendChild(b);
+    });
+  }
+
+  /* Bearbeiten nur durch langes Drücken – damit nichts aus Versehen verstellt wird */
+  var gear = $("#gear"), holdT = null;
+  gear.addEventListener("pointerdown", function(){
+    gear.classList.add("holding");
+    holdT = setTimeout(function(){ holdT = null; gear.classList.remove("holding"); openEdit(); }, 1500);
+  });
+  ["pointerup","pointerleave","pointercancel"].forEach(function(ev){
+    gear.addEventListener(ev, function(){
+      if(holdT){
+        clearTimeout(holdT); holdT = null; gear.classList.remove("holding");
+        if(ev === "pointerup") toast("Zum Bearbeiten ⚙️ 2 Sekunden gedrückt halten");
+      }
+    });
+  });
+  gear.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+
+  /* ---------- Bearbeiten ---------- */
+  function openEdit(){ stopSound(); hideBig(); renderEdit(); $("#edit").classList.remove("hidden"); }
+  $("#done").addEventListener("click", function(){ $("#edit").classList.add("hidden"); renderBoard(); });
+
+  function renderEdit(){
+    revokeAll();
+    var ul = $("#list"); ul.innerHTML = "";
+    cards.forEach(function(c, i){
+      var li = document.createElement("li"); li.className = "item";
+      var th = document.createElement("div"); th.className = "thumb"; th.style.background = c.color;
+      if(c.image){ var im = document.createElement("img"); im.src = url(c.image); th.appendChild(im); }
+      else th.textContent = c.emoji || "💬";
+      var nm = document.createElement("div"); nm.className = "name"; nm.textContent = c.label;
+      var mic = document.createElement("div"); mic.className = "mic";
+      mic.textContent = c.audio ? "🎙️ eigene Stimme" : "🔈 Gerätestimme";
+      nm.appendChild(mic);
+      li.appendChild(th); li.appendChild(nm);
+      li.appendChild(iconBtn("▲", "Nach oben", function(){ move(i,-1); }, i === 0));
+      li.appendChild(iconBtn("▼", "Nach unten", function(){ move(i,1); }, i === cards.length-1));
+      li.appendChild(iconBtn("✏️", "Bearbeiten", function(){ openEditor(c); }));
+      li.appendChild(iconBtn("🗑️", "Löschen", function(){ removeCard(c); }));
+      ul.appendChild(li);
+    });
+    Array.prototype.forEach.call($("#sizeSeg").children, function(b){
+      b.classList.toggle("on", +b.dataset.c === +settings.cols);
+    });
+    $("#bigToggle").checked = !!settings.big;
+  }
+  function iconBtn(txt, label, fn, disabled){
+    var b = document.createElement("button"); b.className = "ibtn"; b.textContent = txt;
+    b.setAttribute("aria-label", label); b.addEventListener("click", fn);
+    if(disabled){ b.disabled = true; b.style.opacity = .3; }
+    return b;
+  }
+  function move(i, d){
+    var j = i + d; if(j < 0 || j >= cards.length) return;
+    var t = cards[i]; cards[i] = cards[j]; cards[j] = t;
+    cards.forEach(function(c,k){ c.order = k; });
+    save(cards[i]); save(cards[j]); renderEdit();
+  }
+  function removeCard(c){
+    if(!confirm('Karte „' + c.label + '“ löschen?')) return;
+    cards = cards.filter(function(x){ return x.id !== c.id; });
+    dbDel(c.id); renderEdit();
+  }
+  $("#add").addEventListener("click", function(){ openEditor(null); });
+  $("#sizeSeg").addEventListener("click", function(e){
+    var c = e.target.dataset && e.target.dataset.c; if(!c) return;
+    settings.cols = +c; saveSettings(); renderEdit();
+  });
+  $("#bigToggle").addEventListener("change", function(e){ settings.big = e.target.checked; saveSettings(); });
+  $("#reset").addEventListener("click", function(){
+    if(!confirm("Wirklich ALLE Karten löschen?")) return;
+    cards = []; dbClear(); renderEdit(); toast("Alle Karten gelöscht");
+  });
+
+  /* Sicherung */
+  function blobToData(b){
+    return new Promise(function(r){ var f = new FileReader(); f.onload = function(){ r(f.result); }; f.readAsDataURL(b); });
+  }
+  $("#exp").addEventListener("click", async function(){
+    var out = [];
+    for(var i=0;i<cards.length;i++){
+      var c = cards[i];
+      out.push({label:c.label, emoji:c.emoji, color:c.color,
+        image: c.image ? await blobToData(c.image) : null,
+        audio: c.audio ? await blobToData(c.audio) : null});
+    }
+    var blob = new Blob([JSON.stringify({app:"zeig-und-sag", version:1, cards:out})], {type:"application/json"});
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = "zeig-und-sag-sicherung.json"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 3000);
+    toast("Sicherung gespeichert");
+  });
+  $("#imp").addEventListener("click", function(){ $("#impFile").click(); });
+  $("#impFile").addEventListener("change", async function(e){
+    var f = e.target.files[0]; e.target.value = ""; if(!f) return;
+    try{
+      var j = JSON.parse(await f.text());
+      if(!j || !Array.isArray(j.cards)) throw new Error("bad");
+      if(!confirm("Sicherung laden? Die jetzigen Karten werden ersetzt.")) return;
+      await dbClear(); cards = [];
+      for(var i=0;i<j.cards.length;i++){
+        var c = j.cards[i];
+        var n = {id:uid(), label:String(c.label||""), emoji:c.emoji||"💬", color:c.color||COLORS[0], order:i,
+          image: c.image ? await (await fetch(c.image)).blob() : null,
+          audio: c.audio ? await (await fetch(c.audio)).blob() : null};
+        cards.push(n); await save(n);
+      }
+      renderEdit(); toast("Sicherung geladen");
+    }catch(err){ toast("Die Datei konnte nicht gelesen werden"); }
+  });
+
+  /* ---------- Karten-Editor ---------- */
+  var draft = null, editing = null, rec = null, recStop = null;
+
+  function openEditor(c){
+    editing = c;
+    draft = c ? {label:c.label, emoji:c.emoji, color:c.color, image:c.image, audio:c.audio}
+              : {label:"", emoji:"💬", color:COLORS[cards.length % COLORS.length], image:null, audio:null};
+    $("#edTitle").textContent = c ? "Karte bearbeiten" : "Neue Karte";
+    $("#edLabel").value = draft.label;
+    $("#edEmoji").value = draft.emoji || "";
+    var sw = $("#swatches"); sw.innerHTML = "";
+    COLORS.forEach(function(col){
+      var b = document.createElement("button"); b.className = "sw"; b.style.background = col;
+      b.setAttribute("aria-label", "Farbe");
+      b.addEventListener("click", function(){ draft.color = col; refreshEditor(); });
+      sw.appendChild(b);
+    });
+    refreshEditor();
+    $("#editor").classList.remove("hidden");
+  }
+  function refreshEditor(){
+    var p = $("#edPrev"); p.innerHTML = ""; p.style.background = draft.color;
+    p.appendChild(visual(draft)); p.appendChild(labelEl(draft.label || "…"));
+    Array.prototype.forEach.call($("#swatches").children, function(b, i){
+      b.classList.toggle("on", COLORS[i] === draft.color);
+    });
+    $("#noPic").style.display = draft.image ? "" : "none";
+    $("#delRec").style.display = draft.audio ? "" : "none";
+    var recording = rec && rec.state === "recording";
+    $("#recBtn").textContent = recording ? "⏹️ Stopp" : (draft.audio ? "🎙️ Neu aufnehmen" : "🎙️ Aufnehmen");
+    $("#recBtn").classList.toggle("rec", !!recording);
+    $("#recInfo").textContent = recording ? "Aufnahme läuft … sprich jetzt. Dann auf Stopp tippen."
+      : draft.audio ? "✓ Eigene Aufnahme ist drauf."
+      : "Keine Aufnahme – dann liest das Gerät den Text vor.";
+  }
+  $("#edLabel").addEventListener("input", function(e){ draft.label = e.target.value; refreshEditor(); });
+  $("#edEmoji").addEventListener("input", function(e){ draft.emoji = e.target.value.trim(); refreshEditor(); });
+
+  function resizeImage(file){
+    return new Promise(function(res){
+      var u = URL.createObjectURL(file), img = new Image();
+      img.onload = function(){
+        var m = 700, w = img.naturalWidth, h = img.naturalHeight, s = Math.min(1, m / Math.max(w,h));
+        w = Math.round(w*s); h = Math.round(h*s);
+        var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+        cv.getContext("2d").drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(u);
+        cv.toBlob(function(b){ res(b || file); }, "image/jpeg", 0.85);
+      };
+      img.onerror = function(){ URL.revokeObjectURL(u); res(file); };
+      img.src = u;
+    });
+  }
+  async function onPic(e){
+    var f = e.target.files[0]; e.target.value = ""; if(!f) return;
+    draft.image = await resizeImage(f); refreshEditor();
+  }
+  $("#camBtn").addEventListener("click", function(){ $("#camIn").click(); });
+  $("#picBtn").addEventListener("click", function(){ $("#picIn").click(); });
+  $("#camIn").addEventListener("change", onPic);
+  $("#picIn").addEventListener("change", onPic);
+  $("#noPic").addEventListener("click", function(){ draft.image = null; refreshEditor(); });
+
+  $("#recBtn").addEventListener("click", async function(){
+    if(rec && rec.state === "recording"){ rec.stop(); return; }
+    if(!navigator.mediaDevices || !window.MediaRecorder){ toast("Aufnehmen geht auf diesem Gerät leider nicht"); return; }
+    try{
+      var stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      var types = ["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"];
+      var type = types.filter(function(t){ return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0];
+      var chunks = [];
+      rec = new MediaRecorder(stream, type ? {mimeType:type} : undefined);
+      rec.ondataavailable = function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+      rec.onstop = function(){
+        clearTimeout(recStop);
+        stream.getTracks().forEach(function(t){ t.stop(); });
+        if(chunks.length) draft.audio = new Blob(chunks, {type: rec.mimeType || type || "audio/webm"});
+        rec = null; refreshEditor();
+      };
+      rec.start();
+      recStop = setTimeout(function(){ if(rec && rec.state === "recording") rec.stop(); }, 15000);
+      refreshEditor();
+    }catch(err){ rec = null; toast("Mikrofon ist nicht erlaubt"); refreshEditor(); }
+  });
+  $("#playBtn").addEventListener("click", function(){ playCard(draft); });
+  $("#delRec").addEventListener("click", function(){ draft.audio = null; refreshEditor(); });
+
+  function closeEditor(){
+    if(rec && rec.state === "recording"){ try{ rec.stop(); }catch(e){} }
+    stopSound(); $("#editor").classList.add("hidden"); draft = null; editing = null;
+  }
+  $("#cancel").addEventListener("click", closeEditor);
+  $("#save").addEventListener("click", function(){
+    var label = (draft.label || "").trim();
+    if(!label){ toast("Bitte schreib, was die Karte sagen soll"); $("#edLabel").focus(); return; }
+    var c;
+    if(editing){
+      c = editing;
+    } else {
+      c = {id:uid(), order:cards.length}; cards.push(c);
+    }
+    c.label = label; c.emoji = draft.emoji || "💬"; c.color = draft.color;
+    c.image = draft.image || null; c.audio = draft.audio || null;
+    save(c); closeEditor(); renderEdit(); toast("Gespeichert");
+  });
+
+  /* ---------- Offline-Betrieb ---------- */
+  function registerSW(){
+    if("serviceWorker" in navigator){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    }
+  }
+
+  /* ---------- Start ---------- */
+  (async function init(){
+    try{
+      db = await openDB();
+      cards = (await dbAll()).sort(function(a,b){ return a.order - b.order; });
+      var seeded = await metaGet("seeded");
+      if(!cards.length && !seeded){
+        cards = seedCards();
+        for(var i=0;i<cards.length;i++) await dbPut(cards[i]);
+        await metaSet("seeded", true);
+      }
+    }catch(e){
+      db = null; cards = seedCards();
+      toast("Speichern geht hier nicht – Änderungen sind nach dem Schließen weg");
+    }
+    renderBoard(); registerSW();
+    if("speechSynthesis" in window){ try{ speechSynthesis.getVoices(); }catch(e){} }
+  })();
+})();
+</script>
+</body>
+</html>
