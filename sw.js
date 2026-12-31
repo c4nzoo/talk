@@ -1,5 +1,5 @@
 // Zeig & Sag – speichert die App auf dem Gerät, damit sie ohne Internet startet.
-const CACHE = "zeig-und-sag-v2";
+const CACHE = "zeig-und-sag-v3";
 const FILES = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

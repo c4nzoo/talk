@@ -1,7 +1,7 @@
 {
   "name": "Zeig & Sag",
   "short_name": "Zeig & Sag",
-  "description": "Bildkarten antippen – das Gerät spricht.",
+  "description": "Kostenloses Übungs-Tool. Bildkarten antippen, das Gerät spricht.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

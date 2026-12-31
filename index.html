@@ -11,11 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<title>Zeig &amp; Sag</title>
+<title>Zeig &amp; Sag – Übungs-Tool</title>
+<meta name="description" content="Kostenloses Übungs-Tool. Bildkarten antippen, das Gerät spricht. Kein Ersatz für einen echten Talker.">
+<!-- Sperre: Die App darf nichts an andere Server schicken -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
   :root{
     --bg:#0f172a; --panel:#1e293b; --line:#334155; --text:#f8fafc; --muted:#94a3b8;
-    --accent:#f59e0b; --danger:#dc2626; --ok:#16a34a;
+    --accent:#f59e0b; --danger:#dc2626; --ok:#15803d;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
@@ -26,16 +29,16 @@
 
   /* Kopfzeile */
   #top{display:flex;align-items:center;justify-content:space-between;
-    padding:calc(8px + env(safe-area-inset-top)) 16px 8px}
+    padding:8px 16px}
   .brand{font-weight:800;font-size:18px;color:var(--muted);letter-spacing:.3px}
   #gear{position:relative;width:46px;height:46px;border-radius:50%;border:none;
-    background:var(--panel);font-size:22px;opacity:.55}
+    background:var(--panel);font-size:22px;opacity:.8}
   #gear.holding{opacity:1;animation:hold 1.5s linear forwards}
   @keyframes hold{from{background:var(--panel)}to{background:var(--accent)}}
 
   /* Karten */
   .board{--cols:3;display:grid;grid-template-columns:repeat(var(--cols),1fr);
-    gap:14px;padding:6px 14px calc(20px + env(safe-area-inset-bottom))}
+    gap:14px;padding:6px 14px 20px}
   .card{border:none;border-radius:24px;padding:10px;color:#fff;aspect-ratio:1/1.12;
     display:flex;flex-direction:column;align-items:center;justify-content:center;
     box-shadow:0 6px 0 rgba(0,0,0,.25);transition:transform .08s}
@@ -116,9 +119,54 @@
     background:#f8fafc;color:#0f172a;padding:12px 18px;border-radius:14px;font-weight:600;
     opacity:0;pointer-events:none;transition:opacity .25s;z-index:50;max-width:90vw;text-align:center}
   .toast.show{opacity:1}
-  /* Installations-Hinweis (nur im Browser sichtbar) */
+
+  /* Fester Hinweis oben */
+  #banner{position:sticky;top:0;z-index:5;background:#fde68a;color:#1c1917;text-align:center;
+    font-weight:700;font-size:15px;line-height:1.3;padding:calc(7px + env(safe-area-inset-top)) 14px 7px;
+    animation:fade .8s ease}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+
+  /* Links unten */
+  #foot{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 10px;
+    padding:14px 14px calc(18px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+  #foot button{background:none;border:none;color:#cbd5e1;font-size:16px;min-height:44px;padding:8px 12px;
+    text-decoration:underline;text-underline-offset:4px}
+  #foot #instOpen{background:var(--panel);border:1px solid var(--line);border-radius:14px;text-decoration:none;
+    font-weight:600;flex-basis:100%;max-width:420px}
+
+  /* Info-Seiten */
+  #info{z-index:40}
+  #infoText{font-size:18px;line-height:1.6}
+  #infoText h2{color:var(--text);font-size:21px;margin:26px 0 6px}
+  #infoText p{margin:0 0 8px}
+  #infoText ul,#infoText ol{margin:0 0 8px;padding-left:24px}
+  #infoText a{color:#fcd34d;overflow-wrap:anywhere}
+
+  .help{background:var(--panel);border-left:5px solid var(--accent);border-radius:12px;padding:12px 14px;
+    margin:0 0 10px;font-size:16px;line-height:1.5}
+  .help p{margin:0 0 6px}.help p:last-child{margin:0}
+  .row select{font:inherit;color:var(--text);background:#0b1222;border:1px solid var(--line);border-radius:10px;
+    padding:10px;min-height:48px;max-width:100%;min-width:0;flex:1}
+  .row.stack{flex-wrap:wrap}
+  .row.stack>span{flex-basis:100%}
+  #askDel .sheet p{font-size:18px;line-height:1.5;margin:0 0 10px}
+  #askDel .btn{width:100%;margin-top:10px;font-size:18px}
+  #askDel .btn.kill{background:var(--danger);border-color:var(--danger);color:#fff}
+
+  .list{grid-template-columns:minmax(0,1fr)}
+  @media (max-width:520px){.item{flex-wrap:wrap;justify-content:flex-end}.item .name{flex:1 0 calc(100% - 80px)}}
+  #askDel:not(.hidden) ~ .toast{bottom:auto;top:calc(24px + env(safe-area-inset-top))}
+
+  :focus-visible{outline:4px solid #fff;outline-offset:2px}
+  @media (min-width:900px){
+    .board{max-width:1100px;margin:0 auto}
+    .edit{padding-left:max(16px,calc(50% - 380px));padding-right:max(16px,calc(50% - 380px))}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important}}
+
+  /* Startbildschirm-Hilfe */
   .install{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;
-    align-items:center;justify-content:center;text-align:center;padding:30px 24px;gap:14px}
+    align-items:center;justify-content:safe center;text-align:center;padding:30px 24px;gap:14px;overflow:auto}
   .install img{width:110px;height:110px;border-radius:26px}
   .install h1{margin:6px 0 0;font-size:28px}
   .install p{margin:0;color:var(--muted);font-size:18px;max-width:420px;line-height:1.4}
@@ -128,29 +176,49 @@
 </head>
 <body>
 
-<div id="install" class="install hidden">
+<div id="banner" role="note">Kostenloses Übungs-Tool. Kein Ersatz für einen echten Talker.</div>
+
+<div id="install" class="install hidden" role="dialog" aria-modal="true" aria-label="Auf den Startbildschirm">
   <img src="icon-192.png" alt="">
-  <h1>Zeig &amp; Sag</h1>
-  <p>Bitte zuerst auf den Startbildschirm legen. Danach öffnest du die App über ihr Symbol.</p>
-  <button id="installBtn" class="btn primary hidden">📲 App installieren</button>
+  <h1>Auf den Startbildschirm</h1>
+  <p>Dann öffnest du Zeig &amp; Sag wie eine App. Das geht auch ohne Internet.</p>
+  <button id="installBtn" class="btn primary hidden">📲 Jetzt hinzufügen</button>
   <ol id="howAndroid" class="hidden">
-    <li>Oben rechts auf <b>⋮</b> tippen</li>
-    <li><b>„App installieren“</b> oder <b>„Zum Startbildschirm hinzufügen“</b> wählen</li>
-    <li>Die App über das neue Symbol öffnen</li>
+    <li>Tippe oben rechts auf <b>⋮</b></li>
+    <li>Tippe auf <b>„App installieren“</b> oder <b>„Zum Startbildschirm hinzufügen“</b></li>
+    <li>Öffne die App mit dem neuen Bild</li>
   </ol>
   <ol id="howIOS" class="hidden">
-    <li>Unten auf <b>Teilen</b> (Quadrat mit Pfeil) tippen</li>
-    <li><b>„Zum Home-Bildschirm“</b> wählen</li>
-    <li>Die App über das neue Symbol öffnen</li>
+    <li>Tippe auf <b>Teilen</b>. Das ist das Viereck mit dem Pfeil</li>
+    <li>Tippe auf <b>„Zum Home-Bildschirm“</b></li>
+    <li>Öffne die App mit dem neuen Bild</li>
   </ol>
+  <ol id="howPC" class="hidden">
+    <li><b>Edge oder Chrome:</b> Klicke oben rechts auf das Menü. Wähle „App installieren“</li>
+    <li><b>Safari am Mac:</b> Klicke oben auf „Ablage“. Wähle „Zum Dock hinzufügen“</li>
+  </ol>
+  <p id="iosNote" class="hidden"><b>Wichtig:</b> Du hast schon eigene Karten gemacht? Dann speichere zuerst eine Sicherung. Lade sie danach in der neuen App. Sonst fehlen deine Karten dort.</p>
+  <button id="instClose" class="btn">Zurück</button>
 </div>
 
 <header id="top">
-  <div class="brand">Zeig &amp; Sag</div>
+  <div class="brand">Zeig &amp; Sag · Übungs-Tool</div>
   <button id="gear" aria-label="Bearbeiten – gedrückt halten">⚙️</button>
 </header>
 
 <main id="board" class="board"></main>
+
+<footer id="foot">
+  <button id="instOpen" class="hidden">📲 Auf den Startbildschirm</button>
+  <button data-info="datenschutz">Datenschutz</button>
+  <button data-info="impressum">Impressum</button>
+  <button data-info="hinweise">Hinweise</button>
+</footer>
+
+<section id="info" class="edit hidden" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+  <div class="ehead"><h1 id="infoTitle"></h1><button id="infoClose" class="btn primary">Zurück</button></div>
+  <div id="infoText"></div>
+</section>
 
 <div id="big" class="big hidden"><div class="bigcard" id="bigcard"></div></div>
 
@@ -170,19 +238,45 @@
     </div>
   </div>
   <label class="row"><span>Karte nach dem Tippen groß zeigen</span><input type="checkbox" id="bigToggle"></label>
+
+  <h2>Stimme vom Gerät</h2>
+  <div class="row stack">
+    <span>Welche Stimme soll sprechen?</span>
+    <select id="voiceSel" aria-label="Stimme auswählen"></select>
+    <button id="voiceTest" class="btn">▶️ Anhören</button>
+  </div>
+  <div class="row">
+    <span>Tempo</span>
+    <div class="seg" id="rateSeg">
+      <button data-r="0.7">Langsam</button><button data-r="0.9">Normal</button><button data-r="1.1">Schnell</button>
+    </div>
+  </div>
+  <div class="help" id="voiceHelp"></div>
+
+  <h2>Sichern und Löschen</h2>
+  <div class="help">
+    <p><b>Deine Karten sind nur auf diesem Gerät.</b></p>
+    <p>Du löschst die Browser-Daten? Dann sind alle Karten weg. Speichere deshalb vorher eine Sicherung.</p>
+    <p>Die Sicherung ist nicht verschlüsselt. Andere können sie öffnen. Gib sie nur Menschen, denen du vertraust.</p>
+  </div>
   <div class="row">
     <span>Sicherung</span>
     <div class="btns"><button id="exp" class="btn">Speichern</button><button id="imp" class="btn">Laden</button></div>
   </div>
   <input type="file" id="impFile" accept="application/json,.json" hidden>
-  <button id="reset" class="btn danger">Alle Karten löschen</button>
-  <p class="note">Alles bleibt nur auf diesem Gerät. Nichts wird ins Internet geschickt.</p>
+  <button id="reset" class="btn danger">Alles löschen</button>
+  <p class="note">Karten, Bilder und Aufnahmen bleiben auf diesem Gerät.</p>
 </section>
 
 <div id="editor" class="modal hidden">
   <div class="sheet">
     <h2 id="edTitle">Neue Karte</h2>
     <div class="preview" id="edPrev"></div>
+
+    <div class="help">
+      <p>Bitte schreibe <b>keine echten Namen</b> und <b>keine Diagnosen</b>.</p>
+      <p>Fotos von Menschen: <b>Frage vorher um Erlaubnis.</b></p>
+    </div>
 
     <div class="btns wrap">
       <button class="btn" id="camBtn">📷 Foto machen</button>
@@ -216,19 +310,38 @@
   </div>
 </div>
 
-<div id="toast" class="toast"></div>
+<div id="askDel" class="modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="askT">
+  <div class="sheet">
+    <h2 id="askT">⚠️ Alles löschen?</h2>
+    <p><b>Bist du dir sicher?</b></p>
+    <p>Dann sind alle Karten, Bilder und Aufnahmen weg. Du kannst sie nicht zurückholen.</p>
+    <button class="btn primary" id="askSave">Erst Sicherung speichern</button>
+    <button class="btn" id="askNo">Nein, nicht löschen</button>
+    <button class="btn kill" id="askYes">Ja, alles löschen</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status"></div>
 
 <script>
 (function(){
   "use strict";
   var $ = function(s){ return document.querySelector(s); };
 
-  var COLORS = ["#16a34a","#dc2626","#2563eb","#d97706","#7c3aed","#db2777",
-                "#0d9488","#475569","#0891b2","#65a30d","#ea580c","#1e293b"];
+  /* ===== HIER DEINE E-MAIL EINTRAGEN (zwischen die Anführungszeichen) ===== */
+  var KONTAKT_EMAIL = "canzo.media@gmail.com";
+  /* ======================================================================== */
+
+  var COLORS = ["#15803d","#dc2626","#2563eb","#b45309","#7c3aed","#db2777",
+                "#0f766e","#475569","#0e7490","#4d7c0f","#c2410c","#1e293b"];
+  /* Alte, zu helle Farben -> gut lesbare Farben */
+  var OLD = {"#16a34a":"#15803d","#d97706":"#b45309","#0d9488":"#0f766e",
+             "#0891b2":"#0e7490","#65a30d":"#4d7c0f","#ea580c":"#c2410c"};
+  function goodColor(c){ return OLD[c] || c; }
   var SEED = [
-    ["Ja","✅","#16a34a"],["Nein","❌","#dc2626"],["Trinken","🥤","#2563eb"],
-    ["Essen","🍽️","#d97706"],["Toilette","🚽","#7c3aed"],["Hilfe","🙋","#db2777"],
-    ["Pause","⏸️","#0d9488"],["Mehr","➕","#475569"]
+    ["Ja","✅","#15803d"],["Nein","❌","#dc2626"],["Trinken","🥤","#2563eb"],
+    ["Essen","🍽️","#b45309"],["Toilette","🚽","#7c3aed"],["Hilfe","🙋","#db2777"],
+    ["Pause","⏸️","#0f766e"],["Mehr","➕","#475569"]
   ];
 
   var db = null, cards = [], urls = [], currentAudio = null, bigTimer = null;
@@ -236,7 +349,7 @@
 
   /* ---------- Einstellungen ---------- */
   function loadSettings(){
-    var d = {cols:3, big:true};
+    var d = {cols:3, big:true, voice:"", rate:0.9};
     try{ var s = JSON.parse(localStorage.getItem("zus-settings") || "{}"); for(var k in s) d[k]=s[k]; }catch(e){}
     return d;
   }
@@ -302,17 +415,69 @@
     if(currentAudio){ try{ currentAudio.pause(); }catch(e){} currentAudio = null; }
     if("speechSynthesis" in window){ try{ speechSynthesis.cancel(); }catch(e){} }
   }
+  /* Nur Stimmen, die auf dem Gerät selbst laufen (localService). Keine Internet-Stimmen. */
+  function localVoices(){
+    if(!("speechSynthesis" in window)) return [];
+    return speechSynthesis.getVoices().filter(function(v){
+      return v.localService === true && /^de([-_]|$)/i.test(v.lang || "");
+    }).map(function(v){ return {v:v, p:voicePoints(v)}; })
+      .sort(function(a,b){ return b.p - a.p; }).map(function(x){ return x.v; });
+  }
+  function voicePoints(v){
+    var n = (v.name + " " + v.voiceURI).toLowerCase(), p = 0;
+    if(/premium/.test(n)) p += 60;
+    if(/enhanced|erweitert|optimiert/.test(n)) p += 50;
+    if(/siri|natural|neural/.test(n)) p += 40;
+    if(/anna|helena|petra|katja|markus|viktor|yannick/.test(n)) p += 20;
+    if(/compact|eloquence|espeak/.test(n)) p -= 30;
+    if(/^de[-_]de/i.test(v.lang)) p += 10;
+    if(v.default) p += 5;
+    return p;
+  }
+  function pickVoice(){
+    var l = localVoices();
+    return l.filter(function(v){ return v.voiceURI === settings.voice; })[0] || l[0] || null;
+  }
   function tts(text){
-    if(!("speechSynthesis" in window) || !text) return;
+    if(!text) return;
+    var v = pickVoice();
+    if(!v){ toast("Keine deutsche Stimme auf dem Gerät. Nimm eine eigene Stimme auf."); return; }
     try{
       speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
-      u.lang = "de-DE"; u.rate = 0.9;
-      var v = speechSynthesis.getVoices().filter(function(v){ return v.lang && v.lang.toLowerCase().indexOf("de") === 0; })[0];
-      if(v) u.voice = v;
+      u.lang = v.lang; u.voice = v; u.rate = +settings.rate || 0.9;
       speechSynthesis.speak(u);
     }catch(e){}
   }
+  function renderVoices(){
+    var sel = $("#voiceSel"), l = localVoices(), cur = pickVoice();
+    sel.innerHTML = "";
+    l.forEach(function(v, i){
+      var o = document.createElement("option");
+      o.value = v.voiceURI; o.textContent = v.name + (i === 0 ? " (empfohlen)" : "");
+      o.selected = v === cur; sel.appendChild(o);
+    });
+    if(!l.length){ var o = document.createElement("option"); o.textContent = "Keine Stimme gefunden"; sel.appendChild(o); }
+    sel.disabled = !l.length; $("#voiceTest").disabled = !l.length;
+    $("#voiceHelp").innerHTML = l.length
+      ? "<p>Die Stimme gefällt dir nicht? Probiere eine andere aus.</p><p>Am schönsten klingt oft eine <b>eigene Aufnahme</b>.</p><p>Neue Stimmen lädst du in den Einstellungen vom Gerät. Suche dort nach „Sprachausgabe“ oder „Gesprochene Inhalte“.</p>"
+      : "<p>Auf diesem Gerät ist keine deutsche Stimme.</p><p>Nimm bei den Karten eine <b>eigene Stimme</b> auf. Oder lade eine deutsche Stimme in den Einstellungen vom Gerät.</p>";
+    Array.prototype.forEach.call($("#rateSeg").children, function(b){
+      b.classList.toggle("on", +b.dataset.r === +settings.rate);
+    });
+  }
+  $("#voiceSel").addEventListener("change", function(e){ settings.voice = e.target.value; saveSettings(); testVoice(); });
+  $("#rateSeg").addEventListener("click", function(e){
+    var v = e.target.dataset && e.target.dataset.r; if(!v) return;
+    settings.rate = +v; saveSettings(); renderVoices(); testVoice();
+  });
+  $("#voiceTest").addEventListener("click", testVoice);
+  function testVoice(){ stopSound(); tts("Hallo! So klinge ich. Ich möchte etwas trinken."); }
+  if("speechSynthesis" in window && speechSynthesis.addEventListener)
+    speechSynthesis.addEventListener("voiceschanged", function(){
+      if(!$("#edit").classList.contains("hidden")) renderVoices();
+    });
+
   function playCard(c){
     stopSound();
     if(c.audio){
@@ -369,6 +534,14 @@
     });
   });
   gear.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  /* Tastatur am PC: Enter gedrückt halten */
+  gear.addEventListener("keydown", function(e){
+    if((e.key === "Enter" || e.key === " ") && !e.repeat && !holdT){
+      e.preventDefault(); gear.classList.add("holding");
+      holdT = setTimeout(function(){ holdT = null; gear.classList.remove("holding"); openEdit(); }, 1500);
+    }
+  });
+  gear.addEventListener("keyup", function(){ if(holdT){ clearTimeout(holdT); holdT = null; gear.classList.remove("holding"); } });
 
   /* ---------- Bearbeiten ---------- */
   function openEdit(){ stopSound(); hideBig(); renderEdit(); $("#edit").classList.remove("hidden"); }
@@ -397,6 +570,7 @@
       b.classList.toggle("on", +b.dataset.c === +settings.cols);
     });
     $("#bigToggle").checked = !!settings.big;
+    renderVoices();
   }
   function iconBtn(txt, label, fn, disabled){
     var b = document.createElement("button"); b.className = "ibtn"; b.textContent = txt;
@@ -411,7 +585,7 @@
     save(cards[i]); save(cards[j]); renderEdit();
   }
   function removeCard(c){
-    if(!confirm('Karte „' + c.label + '“ löschen?')) return;
+    if(!confirm('Karte „' + c.label + '“ löschen?\nBist du dir sicher?')) return;
     cards = cards.filter(function(x){ return x.id !== c.id; });
     dbDel(c.id); renderEdit();
   }
@@ -422,8 +596,19 @@
   });
   $("#bigToggle").addEventListener("change", function(e){ settings.big = e.target.checked; saveSettings(); });
   $("#reset").addEventListener("click", function(){
-    if(!confirm("Wirklich ALLE Karten löschen?")) return;
-    cards = []; dbClear(); renderEdit(); toast("Alle Karten gelöscht");
+    $("#askSave").classList.toggle("hidden", !cards.length);
+    $("#askDel").classList.remove("hidden"); $("#askNo").focus();
+  });
+  function closeAsk(){ $("#askDel").classList.add("hidden"); }
+  $("#askNo").addEventListener("click", closeAsk);
+  $("#askSave").addEventListener("click", function(){ $("#exp").click(); });
+  $("#askYes").addEventListener("click", async function(){
+    try{
+      await dbClear();
+    }catch(e){ closeAsk(); toast("Das Löschen hat nicht geklappt"); return; }
+    try{ localStorage.removeItem("zus-settings"); }catch(e){}
+    stopSound(); cards = []; settings = loadSettings();
+    closeAsk(); renderEdit(); toast("Alles ist gelöscht");
   });
 
   /* Sicherung */
@@ -450,11 +635,11 @@
     try{
       var j = JSON.parse(await f.text());
       if(!j || !Array.isArray(j.cards)) throw new Error("bad");
-      if(!confirm("Sicherung laden? Die jetzigen Karten werden ersetzt.")) return;
+      if(!confirm("Sicherung laden?\nDeine jetzigen Karten sind dann weg.")) return;
       await dbClear(); cards = [];
       for(var i=0;i<j.cards.length;i++){
         var c = j.cards[i];
-        var n = {id:uid(), label:String(c.label||""), emoji:c.emoji||"💬", color:c.color||COLORS[0], order:i,
+        var n = {id:uid(), label:String(c.label||""), emoji:c.emoji||"💬", color:goodColor(c.color||COLORS[0]), order:i,
           image: c.image ? await (await fetch(c.image)).blob() : null,
           audio: c.audio ? await (await fetch(c.audio)).blob() : null};
         cards.push(n); await save(n);
@@ -496,7 +681,7 @@
     $("#recBtn").classList.toggle("rec", !!recording);
     $("#recInfo").textContent = recording ? "Aufnahme läuft … sprich jetzt. Dann auf Stopp tippen."
       : draft.audio ? "✓ Eigene Aufnahme ist drauf."
-      : "Keine Aufnahme – dann liest das Gerät den Text vor.";
+      : "Keine Aufnahme. Dann liest das Gerät den Text vor.";
   }
   $("#edLabel").addEventListener("input", function(e){ draft.label = e.target.value; refreshEditor(); });
   $("#edEmoji").addEventListener("input", function(e){ draft.emoji = e.target.value.trim(); refreshEditor(); });
@@ -567,6 +752,7 @@
     c.label = label; c.emoji = draft.emoji || "💬"; c.color = draft.color;
     c.image = draft.image || null; c.audio = draft.audio || null;
     save(c); closeEditor(); renderEdit(); toast("Gespeichert");
+    try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   });
 
   /* ---------- Offline-Betrieb ---------- */
@@ -576,7 +762,7 @@
     }
   }
 
-  /* ---------- Nur als App vom Startbildschirm ---------- */
+  /* ---------- Auf den Startbildschirm legen (freiwillig) ---------- */
   function isInstalled(){
     try{
       return window.matchMedia("(display-mode: standalone)").matches ||
@@ -586,33 +772,132 @@
     }catch(e){ return false; }
   }
   var installPrompt = null;
-  function showInstallScreen(){
+  function show(id, on){ $(id).classList.toggle("hidden", !on); }
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault(); installPrompt = e; show("#installBtn", true);
+  });
+  window.addEventListener("appinstalled", function(){
+    installPrompt = null; show("#install", false); show("#instOpen", false);
+    toast("Fertig! Die App ist jetzt auf dem Startbildschirm.");
+  });
+  $("#instOpen").addEventListener("click", function(){
     var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
               (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    $("#install").classList.remove("hidden");
-    $(ios ? "#howIOS" : "#howAndroid").classList.remove("hidden");
-    window.addEventListener("beforeinstallprompt", function(e){
-      e.preventDefault(); installPrompt = e;
-      $("#installBtn").classList.remove("hidden");
-    });
-    $("#installBtn").addEventListener("click", function(){
-      if(!installPrompt) return;
-      installPrompt.prompt();
-      installPrompt.userChoice.then(function(){ installPrompt = null; $("#installBtn").classList.add("hidden"); });
-    });
-    window.addEventListener("appinstalled", function(){
-      $("#install p").textContent = "Fertig! Öffne die App jetzt über das Symbol auf dem Startbildschirm.";
-      $("#installBtn").classList.add("hidden");
-    });
-  }
+    var android = /android/i.test(navigator.userAgent);
+    show("#howIOS", ios); show("#iosNote", ios);
+    show("#howAndroid", android && !installPrompt); show("#howPC", !ios && !android && !installPrompt);
+    show("#install", true); $("#instClose").focus();
+  });
+  $("#instClose").addEventListener("click", function(){ show("#install", false); });
+  $("#installBtn").addEventListener("click", function(){
+    if(!installPrompt) return;
+    var p = installPrompt; installPrompt = null; show("#installBtn", false);
+    p.prompt(); p.userChoice.then(function(){ show("#install", false); });
+  });
+
+  /* ---------- Datenschutz, Impressum, Hinweise ---------- */
+  var MAIL = KONTAKT_EMAIL
+    ? '<a href="mailto:' + KONTAKT_EMAIL + '">' + KONTAKT_EMAIL + '</a>'
+    : '<b>Die E-Mail-Adresse kommt noch.</b>';
+  var INFO = {
+    datenschutz: ["Datenschutz", `
+      <h2>Das Wichtigste</h2>
+      <ul>
+        <li>Deine Karten bleiben auf deinem Gerät.</li>
+        <li>Deine Bilder bleiben auf deinem Gerät.</li>
+        <li>Deine Aufnahmen bleiben auf deinem Gerät.</li>
+        <li>Du brauchst kein Konto.</li>
+        <li>Es gibt keine Werbung.</li>
+        <li>Niemand beobachtet, was du in der App machst.</li>
+        <li>Die App benutzt keine Cookies.</li>
+      </ul>
+      <h2>Was passiert beim Öffnen?</h2>
+      <p>Diese Seite liegt bei GitHub Pages. Das ist ein Dienst von der Firma GitHub aus den USA.</p>
+      <p>Du öffnest die Seite. Dann speichert GitHub deine IP-Adresse. Das ist eine Nummer von deinem Internet-Anschluss. GitHub macht das für die Sicherheit.</p>
+      <p>Ich sehe diese Nummer nicht. Ich werte nichts aus.</p>
+      <p>Mehr steht in der <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">Datenschutz-Erklärung von GitHub (auf Englisch)</a>.</p>
+      <h2>Kamera und Mikrofon</h2>
+      <p>Die App benutzt Kamera und Mikrofon nur, wenn du auf den Knopf tippst.</p>
+      <h2>Die Stimme</h2>
+      <p>Die App benutzt nur Stimmen, die dein Gerät als eigene Stimmen anzeigt. Internet-Stimmen benutzt sie nicht.</p>
+      <p>Die Stimme kommt vom Gerät. Die Einstellungen vom Gerät gelten auch hier.</p>
+      <h2>So löschst du alles</h2>
+      <ol>
+        <li>Halte oben rechts das ⚙️ gedrückt.</li>
+        <li>Gehe ganz nach unten.</li>
+        <li>Tippe auf „Alles löschen“.</li>
+      </ol>
+      <p>Du kannst auch die Browser-Daten löschen. Dann sind die Karten auch weg.</p>
+      <h2>Fragen?</h2>
+      <p>Schreibe eine E-Mail: ${MAIL}</p>
+      <p>Dann bekomme ich deine E-Mail-Adresse. Ich benutze sie nur für die Antwort.</p>`],
+    impressum: ["Impressum", `
+      <p>Das ist ein privates Projekt. Es ist kostenlos. Ich verdiene damit kein Geld.</p>
+      <h2>Wer hat das gemacht?</h2>
+      <p>Canzo</p>
+      <h2>Kontakt</h2>
+      <p>Du hast eine Frage? Schreibe eine E-Mail: ${MAIL}</p>
+      <h2>Rechte</h2>
+      <p>© 2026 Canzo. Alle Rechte bleiben bei mir.</p>
+      <p>Du darfst die App kostenlos benutzen. Du darfst sie nicht kopieren und nicht verkaufen.</p>`],
+    hinweise: ["Hinweise", `
+      <h2>Was ist diese App?</h2>
+      <p>Zeig &amp; Sag ist zum Testen und zum Üben. Du tippst auf ein Bild. Dann spricht das Gerät.</p>
+      <h2>Was ist diese App nicht?</h2>
+      <ul>
+        <li>Sie ist kein Ersatz für einen echten Talker.</li>
+        <li>Sie ist nicht als Medizin-Produkt gedacht.</li>
+        <li>Sie ist kein Not-Ruf.</li>
+      </ul>
+      <p>Die App kann Fehler haben. Verlasse dich nicht nur auf diese App. Im Notfall rufe 112 an.</p>
+      <h2>Das ist wichtig</h2>
+      <ul>
+        <li>Schreibe keine echten Namen.</li>
+        <li>Schreibe keine Diagnosen.</li>
+        <li>Mache Fotos von Menschen nur, wenn sie Ja sagen.</li>
+        <li>Du benutzt ein Gerät von der Arbeit? Frage vorher, ob du darfst.</li>
+      </ul>
+      <h2>Karten sichern</h2>
+      <p>Die Karten sind nur auf diesem Gerät. Du löschst die Browser-Daten? Dann sind sie weg.</p>
+      <p>Manche Browser löschen die Karten auch von allein. Das passiert, wenn du die Seite lange nicht öffnest. Lege die App deshalb auf den Startbildschirm. Und speichere eine Sicherung.</p>
+      <p>Die Sicherung ist nicht verschlüsselt. Gib sie nur Menschen, denen du vertraust.</p>
+      <h2>Gut zu bedienen</h2>
+      <ul>
+        <li>Die Knöpfe sind groß.</li>
+        <li>Die Farben sind gut zu sehen.</li>
+        <li>Du kannst die Karten größer machen.</li>
+        <li>Die Texte sind einfach.</li>
+      </ul>
+      <p>Etwas ist schwer für dich? Schreibe mir: ${MAIL}</p>`]
+  };
+  var lastFocus = null;
+  $("#foot").addEventListener("click", function(e){
+    var k = e.target.dataset && e.target.dataset.info; if(!k) return;
+    lastFocus = e.target;
+    $("#infoTitle").textContent = INFO[k][0]; $("#infoText").innerHTML = INFO[k][1];
+    show("#info", true); $("#info").scrollTop = 0; $("#infoClose").focus();
+  });
+  function closeInfo(){ show("#info", false); if(lastFocus) lastFocus.focus(); }
+  $("#infoClose").addEventListener("click", closeInfo);
+  document.addEventListener("keydown", function(e){
+    if(e.key !== "Escape") return;
+    if(!$("#askDel").classList.contains("hidden")) closeAsk();
+    else if(!$("#info").classList.contains("hidden")) closeInfo();
+    else if(!$("#install").classList.contains("hidden")) show("#install", false);
+    else hideBig();
+  });
 
   /* ---------- Start ---------- */
   (async function init(){
     registerSW();
-    if(!isInstalled()){ showInstallScreen(); return; }
+    show("#instOpen", !isInstalled());
     try{
       db = await openDB();
       cards = (await dbAll()).sort(function(a,b){ return a.order - b.order; });
+      for(var k=0;k<cards.length;k++){
+        var g = goodColor(cards[k].color);
+        if(g !== cards[k].color){ cards[k].color = g; await dbPut(cards[k]); }
+      }
       var seeded = await metaGet("seeded");
       if(!cards.length && !seeded){
         cards = seedCards();
@@ -621,7 +906,7 @@
       }
     }catch(e){
       db = null; cards = seedCards();
-      toast("Speichern geht hier nicht – Änderungen sind nach dem Schließen weg");
+      toast("Speichern geht hier nicht. Neue Karten sind später weg.");
     }
     renderBoard();
     if("speechSynthesis" in window){ try{ speechSynthesis.getVoices(); }catch(e){} }
